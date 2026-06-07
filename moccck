@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSC MTS Mock Test Portal</title>
+    <style>
+        /* CSS: Design aur Layout */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f6f9;
+            color: #333;
+        }
+        .header {
+            background-color: #1e3a8a;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .timer {
+            background-color: #ef4444;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 5px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 20px auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .hidden { display: none; }
+        .btn {
+            background-color: #1e3a8a;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        .btn-danger { background-color: #ef4444; }
+        .option {
+            background: #f3f4f6;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            display: block;
+        }
+        .option:hover { background: #e5e7eb; }
+        .option input { margin-right: 10px; }
+        .result-box {
+            background-color: #f0fdf4;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+        .review-item {
+            border-bottom: 1px solid #e5e7eb;
+            padding: 10px 0;
+        }
+        .history-list {
+            margin-top: 15px;
+            background: #eee;
+            padding: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        SSC MTS Custom Mock Portal
+        <div id="timer-box" class="hidden">Time Left: <span id="time-display">45:00</span></div>
+    </div>
+
+    <div class="container">
+        
+        <div id="home-screen">
+            <h2>Welcome to Your Mock Test</h2>
+            <p>Niche diye gaye button par click karke test shuru karein.</p>
+            <button class="btn" onclick="startTest()">Start Mock Test</button>
+            
+            <h3>Past Attempts History (Saved Results)</h3>
+            <div id="history-log">No tests given yet.</div>
+        </div>
+
+        <div id="test-screen" class="hidden">
+            <h3 id="q-number">Question 1</h3>
+            <p id="q-text" style="font-size: 18px; font-weight: bold;"></p>
+            <div id="options-container"></div>
+            
+            <div style="margin-top: 20px;">
+                <button class="btn" onclick="prevQuestion()">Previous</button>
+                <button class="btn" onclick="nextQuestion()">Next</button>
+                <button class="btn btn-danger" onclick="confirmSubmit()" style="float: right;">Submit Test</button>
+            </div>
+        </div>
+
+        <div id="result-screen" class="hidden">
+            <h2>Test Ka Result Card</h2>
+            <div class="result-box">
+                <p>Total Questions: <span id="res-total">0</span></p>
+                <p>Correct (Sahi): <span id="res-correct">0</span></p>
+                <p>Wrong (Galat): <span id="res-wrong">0</span></p>
+                <h3>Final Score: <span id="res-score" style="color: blue;">0</span> (SSC Pattern: +3 for Right, -1 for Wrong)</h3>
+            </div>
+            
+            <h3>Answers Review (Sahi aur Galat ki detail)</h3>
+            <div id="review-container"></div>
+            
+            <button class="btn" onclick="goHome()" style="margin-top: 20px;">Back to Dashboard</button>
+        </div>
+
+    </div>
+
+    <script>
+        // JAVASCRIPT: Logic aur Questions Data
+        
+        // Yahan tum apne questions khud badal ya badha sakte ho bina kisi dikkat ke!
+        const questions = [
+            {
+                question: "Which of the following classical dance forms originated in Uttar Pradesh?",
+                options: ["Kathak", "Kathakali", "Kuchipudi", "Bharatanatyam"],
+                correct: "Kathak",
+                explanation: "Kathak is the official classical dance form of Uttar Pradesh."
+            },
+            {
+                question: "What is the capital of India?",
+                options: ["Mumbai", "Kolkata", "New Delhi", "Chennai"],
+                correct: "New Delhi",
+                explanation: "New Delhi became the official capital in 1911."
+            },
+            {
+                question: "Select the correctly spelled word.",
+                options: ["Committe", "Committee", "Comitee", "Commitee"],
+                correct: "Committee",
+                explanation: "The correct spelling is C-O-M-M-I-T-T-E-E."
+            }
+        ];
+
+        let currentIndex = 0;
+        let userAnswers = {}; 
+        let timeLeft = 45 * 60; // 45 Minutes
+        let timerInterval;
+
+        // Test Shuru karne ka function
+        function startTest() {
+            currentIndex = 0;
+            userAnswers = {};
+            timeLeft = 45 * 60;
+            
+            document.getElementById('home-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('test-screen').classList.remove('hidden');
+            document.getElementById('timer-box').classList.remove('hidden');
+            
+            showQuestion();
+            startTimer();
+        }
+
+        // Question Screen par dikhane ka function
+        function showQuestion() {
+            const q = questions[currentIndex];
+            document.getElementById('q-number').innerText = `Question ${currentIndex + 1} of ${questions.length}`;
+            document.getElementById('q-text').innerText = q.question;
+            
+            const optionsDiv = document.getElementById('options-container');
+            optionsDiv.innerHTML = '';
+            
+            q.options.forEach(option => {
+                const label = document.createElement('label');
+                label.className = 'option';
+                
+                const radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = 'quiz-option';
+                radio.value = option;
+                if(userAnswers[currentIndex] === option) {
+                    radio.checked = true;
+                }
+                
+                radio.onclick = function() {
+                    userAnswers[currentIndex] = option;
+                };
+                
+                label.appendChild(radio);
+                label.appendChild(document.createTextNode(option));
+                optionsDiv.appendChild(label);
+            });
+        }
+
+        function nextQuestion() {
+            if (currentIndex < questions.length - 1) {
+                currentIndex++;
+                showQuestion();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                showQuestion();
+            }
+        }
+
+        // Timer chalaney ka function
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                let min = Math.floor(timeLeft / 60);
+                let sec = timeLeft % 60;
+                document.getElementById('time-display').innerText = 
+                    `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    submitTest();
+                }
+            }, 1000);
+        }
+
+        function confirmSubmit() {
+            if(confirm("Kya aap sach me test submit karna chahte hain?")) {
+                clearInterval(timerInterval);
+                submitTest();
+            }
+        }
+
+        // Result calculate karne ka function
+        function submitTest() {
+            document.getElementById('test-screen').classList.add('hidden');
+            document.getElementById('timer-box').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            
+            let correct = 0;
+            let wrong = 0;
+            let reviewHtml = '';
+
+            questions.forEach((q, idx) => {
+                let ans = userAnswers[idx] || "Not Attempted";
+                let isCorrect = (ans === q.correct);
+                
+                if(userAnswers[idx]) {
+                    if(isCorrect) correct++;
+                    else wrong++;
+                }
+
+                reviewHtml += `
+                    <div class="review-item">
+                        <p><strong>Q${idx+1}: ${q.question}</strong></p>
+                        <p>Aapka Answer: <span style="color:${isCorrect ? 'green' : 'red'}">${ans}</span></p>
+                        <p>Sahi Answer: <span style="color:green">${q.correct}</span></p>
+                        <p style="color:#555;"><em>Explanation: ${q.explanation}</em></p>
+                    </div>
+                `;
+            });
+
+            // SSC MTS Scoring rule: Right ke liye +3, Wrong ke liye -1
+            let finalScore = (correct * 3) - (wrong * 1);
+
+            document.getElementById('res-total').innerText = questions.length;
+            document.getElementById('res-correct').innerText = correct;
+            document.getElementById('res-wrong').innerText = wrong;
+            document.getElementById('res-score').innerText = finalScore;
+            document.getElementById('review-container').innerHTML = reviewHtml;
+
+            // Browser me result history save karna
+            saveToHistory(finalScore, correct);
+        }
+
+        function saveToHistory(score, correct) {
+            let history = JSON.parse(localStorage.getItem('my_mocks')) || [];
+            history.push({
+                time: new Date().toLocaleString(),
+                score: score,
+                correct: correct
+            });
+            localStorage.setItem('my_mocks', JSON.stringify(history));
+        }
+
+        function displayHistory() {
+            let history = JSON.parse(localStorage.getItem('my_mocks')) || [];
+            let logBox = document.getElementById('history-log');
+            if(history.length === 0) {
+                logBox.innerHTML = 'No tests given yet.';
+                return;
+            }
+            let html = '<ul>';
+            history.reverse().forEach(item => {
+                html += `<li><strong>${item.time}</strong> — Score: <span style="color:blue">${item.score}</span> (Correct: ${item.correct}/${questions.length})</li>`;
+            });
+            html += '</ul>';
+            logBox.innerHTML = html;
+        }
+
+        function goHome() {
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('home-screen').classList.remove('hidden');
+            displayHistory();
+        }
+
+        // Page khulne par purani history check karega
+        window.onload = displayHistory;
+    </script>
+</body>
+</html>
